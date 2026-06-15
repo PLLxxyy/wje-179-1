@@ -1206,6 +1206,99 @@
         flex-wrap: wrap;
         justify-content: center;
       }
+
+      .achievement-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    /* Achievement badges */
+    .achievement-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 900px) {
+      .achievement-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    @media (max-width: 600px) {
+      .achievement-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .achievement-badge {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 16px 12px;
+      text-align: center;
+      border: 2px solid var(--border);
+      transition: var(--transition);
+      position: relative;
+    }
+
+    .achievement-badge.unlocked {
+      border-color: var(--primary);
+      background: linear-gradient(135deg, rgba(108, 92, 231, 0.04), rgba(108, 92, 231, 0.08));
+    }
+
+    .achievement-badge.unlocked:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lg);
+    }
+
+    .achievement-badge.locked {
+      opacity: 0.5;
+    }
+
+    .achievement-badge.locked:hover {
+      opacity: 0.7;
+    }
+
+    .achievement-icon {
+      font-size: 32px;
+      margin-bottom: 8px;
+    }
+
+    .achievement-badge.unlocked .achievement-icon {
+      animation: badgeBounce 0.6s ease;
+    }
+
+    @keyframes badgeBounce {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.2); }
+    }
+
+    .achievement-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .achievement-badge.locked .achievement-name {
+      color: var(--text-muted);
+    }
+
+    .achievement-desc {
+      font-size: 12px;
+      color: var(--text-light);
+      line-height: 1.4;
+    }
+
+    .achievement-badge.locked .achievement-desc {
+      color: var(--text-muted);
+    }
+
+    .achievement-date {
+      font-size: 11px;
+      color: var(--primary);
+      margin-top: 6px;
+      font-weight: 600;
     }
   </style>
 </head>

@@ -6,6 +6,7 @@ import practiceRoutes from './routes/practice';
 import communityRoutes from './routes/community';
 import leaderboardRoutes from './routes/leaderboard';
 import adminRoutes from './routes/admin';
+import achievementRoutes from './routes/achievement';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -23,6 +24,7 @@ app.use('/api/practice', practiceRoutes);
 app.use('/api/community', communityRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/achievements', achievementRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

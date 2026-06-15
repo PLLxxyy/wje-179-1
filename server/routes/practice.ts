@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import db from '../db';
 import { AuthRequest, authMiddleware } from '../middleware/auth';
+import { checkAndAwardAchievements } from './achievement';
 
 const router = Router();
 
@@ -52,10 +53,13 @@ router.post('/end', authMiddleware, (req: AuthRequest, res: Response) => {
         .run(req.userId, today, duration, goalMet);
     }
 
+    const newlyUnlocked = checkAndAwardAchievements(req.userId!);
+
     res.json({
       id: result.lastInsertRowid,
       duration,
-      message: `本次练习${duration}分钟，已提交打卡`
+      message: `本次练习${duration}分钟，已提交打卡`,
+      newlyUnlocked
     });
   } catch (err: any) {
     res.status(500).json({ error: err.message });

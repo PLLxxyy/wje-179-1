@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { practiceAPI, authAPI } from '../utils/api';
+import { practiceAPI, authAPI, achievementAPI } from '../utils/api';
 
 interface User {
   id: number;
@@ -35,10 +35,17 @@ export default function ProfilePage({ user, setUser, showToast }: ProfilePagePro
   const [editBio, setEditBio] = useState(user.bio || '');
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [achievements, setAchievements] = useState<any[]>([]);
+  const [achievementStats, setAchievementStats] = useState({ total: 0, unlocked: 0 });
+  const [achFilter, setAchFilter] = useState<string>('all');
 
   useEffect(() => {
     loadStats();
   }, [period]);
+
+  useEffect(() => {
+    loadAchievements();
+  }, []);
 
   const loadStats = async () => {
     setLoading(true);
@@ -49,6 +56,16 @@ export default function ProfilePage({ user, setUser, showToast }: ProfilePagePro
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadAchievements = async () => {
+    try {
+      const data = await achievementAPI.getAll();
+      setAchievements(data.achievements);
+      setAchievementStats({ total: data.total, unlocked: data.unlocked });
+    } catch (err) {
+      console.error(err);
     }
   };
 
@@ -121,6 +138,58 @@ export default function ProfilePage({ user, setUser, showToast }: ProfilePagePro
         <div className="stat-card">
           <div className="stat-label">当前乐器</div>
           <div className="stat-value" style={{ fontSize: 20 }}>{INSTRUMENT_ICONS[user.instrument]} {user.instrument}</div>
+        </div>
+      </div>
+
+      {/* Achievements */}
+      <div className="card" style={{ marginBottom: 24 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+          <div className="card-title" style={{ marginBottom: 0 }}>🏅 成就徽章</div>
+          <div style={{ fontSize: 14, color: 'var(--text-light)' }}>
+            已解锁 <span style={{ fontWeight: 700, color: 'var(--primary)' }}>{achievementStats.unlocked}</span> / {achievementStats.total}
+          </div>
+        </div>
+        <div style={{ marginBottom: 16, height: 6, background: 'var(--border)', borderRadius: 3, overflow: 'hidden' }}>
+          <div style={{
+            height: '100%',
+            width: `${achievementStats.total > 0 ? (achievementStats.unlocked / achievementStats.total) * 100 : 0}%`,
+            background: 'linear-gradient(90deg, var(--primary), var(--accent))',
+            borderRadius: 3,
+            transition: 'width 0.5s ease'
+          }}></div>
+        </div>
+        <div className="filter-bar">
+          {[
+            { key: 'all', label: '全部' },
+            { key: 'streak', label: '🔥 连续打卡' },
+            { key: 'duration', label: '⏱️ 累计时长' },
+            { key: 'session', label: '🎵 练习次数' },
+            { key: 'milestone', label: '🌟 里程碑' },
+          ].map(f => (
+            <button
+              key={f.key}
+              className={`filter-btn ${achFilter === f.key ? 'active' : ''}`}
+              onClick={() => setAchFilter(f.key)}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+        <div className="achievement-grid">
+          {achievements
+            .filter(a => achFilter === 'all' || a.category === achFilter)
+            .map(ach => (
+              <div key={ach.id} className={`achievement-badge ${ach.unlocked ? 'unlocked' : 'locked'}`}>
+                <div className="achievement-icon">{ach.unlocked ? ach.icon : '🔒'}</div>
+                <div className="achievement-name">{ach.name}</div>
+                <div className="achievement-desc">{ach.description}</div>
+                {ach.unlocked && ach.unlocked_at && (
+                  <div className="achievement-date">
+                    {new Date(ach.unlocked_at).toLocaleDateString('zh-CN')}
+                  </div>
+                )}
+              </div>
+            ))}
         </div>
       </div>
 

@@ -1,15 +1,18 @@
 import bcrypt from 'bcryptjs';
 import db, { initDB } from './db';
+import { checkAndAwardAchievements } from './routes/achievement';
 
 initDB();
 
-// Clear existing data
+// Clear existing data - order matters for foreign keys
 db.exec('DELETE FROM post_comments');
 db.exec('DELETE FROM post_likes');
 db.exec('DELETE FROM community_posts');
+db.exec('DELETE FROM user_achievements');
 db.exec('DELETE FROM practice_logs');
 db.exec('DELETE FROM checkin_records');
 db.exec('DELETE FROM users');
+db.exec('DELETE FROM achievements');
 
 console.log('正在初始化测试数据...');
 
@@ -112,17 +115,19 @@ const insertPost = db.prepare(
 );
 
 const posts = [
-  { userId: 1, type: '心得', title: '学钢琴一年的心路历程', content: '从零基础到现在能弹一些简单的曲子，虽然过程很艰辛，但每次进步都让我充满动力。最重要的是坚持每天练习，哪怕只有30分钟。', instrument: '钢琴', song: '', likes: 15 },
-  { userId: 2, type: '推荐', title: '吉他入门必弹曲目推荐', content: '推荐几首适合初学者的吉他曲目：1. 小星星 - 简单的单音练习 2. Romanc - 经典指弹入门 3. 童年 - 和弦练习好选择。这些曲子难度循序渐进，非常适合初学者。', instrument: '吉他', song: 'Romance', likes: 23 },
-  { userId: 3, type: '心得', title: '小提琴音准训练方法', content: '练小提琴最头疼的就是音准问题。我总结了几个方法：1. 多听标准音 2. 慢练，不要急 3. 录音回放对比 4. 使用调音器辅助。坚持了一个月，音准明显提高了。', instrument: '小提琴', song: '梁祝', likes: 18 },
-  { userId: 4, type: '推荐', title: '架子鼓节奏感训练', content: '节奏感是架子鼓的灵魂。推荐从基础的四四拍开始，配合节拍器练习。推荐曲目：《光辉岁月》前奏部分非常适合练习基础节奏型。', instrument: '架子鼓', song: '光辉岁月', likes: 12 },
-  { userId: 5, type: '心得', title: '如何克服演出紧张', content: '上周参加了学校音乐会，虽然紧张但还是顺利完成了。分享几点经验：1. 充分准备，比平时多练50% 2. 在人前多练习 3. 上台前深呼吸 4. 把注意力放在音乐上而不是观众。', instrument: '钢琴', song: '梦中的婚礼', likes: 30 },
-  { userId: 2, type: '心得', title: '每天坚持练习的秘诀', content: '很多同学问我怎么坚持每天练琴。我的方法是：固定时间、固定地点、设定小目标。比如今天攻克一个小节，明天练习一个和弦转换。目标越小越好完成，完成就有成就感。', instrument: '吉他', song: '', likes: 42 },
-  { userId: 3, type: '推荐', title: '适合练耳的古典音乐推荐', content: '练小提琴一定要多听古典音乐。推荐：1. 维瓦尔第《四季》- 旋律优美 2. 莫扎特小提琴协奏曲 - 古典优雅 3. 帕格尼尼随想曲 - 高级进阶。每天听30分钟，对音准和乐感都有帮助。', instrument: '小提琴', song: '四季-春', likes: 27 },
+  { userIndex: 0, type: '心得', title: '学钢琴一年的心路历程', content: '从零基础到现在能弹一些简单的曲子，虽然过程很艰辛，但每次进步都让我充满动力。最重要的是坚持每天练习，哪怕只有30分钟。', instrument: '钢琴', song: '', likes: 15 },
+  { userIndex: 1, type: '推荐', title: '吉他入门必弹曲目推荐', content: '推荐几首适合初学者的吉他曲目：1. 小星星 - 简单的单音练习 2. Romanc - 经典指弹入门 3. 童年 - 和弦练习好选择。这些曲子难度循序渐进，非常适合初学者。', instrument: '吉他', song: 'Romance', likes: 23 },
+  { userIndex: 2, type: '心得', title: '小提琴音准训练方法', content: '练小提琴最头疼的就是音准问题。我总结了几个方法：1. 多听标准音 2. 慢练，不要急 3. 录音回放对比 4. 使用调音器辅助。坚持了一个月，音准明显提高了。', instrument: '小提琴', song: '梁祝', likes: 18 },
+  { userIndex: 3, type: '推荐', title: '架子鼓节奏感训练', content: '节奏感是架子鼓的灵魂。推荐从基础的四四拍开始，配合节拍器练习。推荐曲目：《光辉岁月》前奏部分非常适合练习基础节奏型。', instrument: '架子鼓', song: '光辉岁月', likes: 12 },
+  { userIndex: 4, type: '心得', title: '如何克服演出紧张', content: '上周参加了学校音乐会，虽然紧张但还是顺利完成了。分享几点经验：1. 充分准备，比平时多练50% 2. 在人前多练习 3. 上台前深呼吸 4. 把注意力放在音乐上而不是观众。', instrument: '钢琴', song: '梦中的婚礼', likes: 30 },
+  { userIndex: 1, type: '心得', title: '每天坚持练习的秘诀', content: '很多同学问我怎么坚持每天练琴。我的方法是：固定时间、固定地点、设定小目标。比如今天攻克一个小节，明天练习一个和弦转换。目标越小越好完成，完成就有成就感。', instrument: '吉他', song: '', likes: 42 },
+  { userIndex: 2, type: '推荐', title: '适合练耳的古典音乐推荐', content: '练小提琴一定要多听古典音乐。推荐：1. 维瓦尔第《四季》- 旋律优美 2. 莫扎特小提琴协奏曲 - 古典优雅 3. 帕格尼尼随想曲 - 高级进阶。每天听30分钟，对音准和乐感都有帮助。', instrument: '小提琴', song: '四季-春', likes: 27 },
 ];
 
+const postIds: number[] = [];
 for (const p of posts) {
-  insertPost.run(p.userId, p.type, p.title, p.content, p.instrument, p.song, p.likes);
+  const result = insertPost.run(userIds[p.userIndex], p.type, p.title, p.content, p.instrument, p.song, p.likes);
+  postIds.push(result.lastInsertRowid as number);
 }
 console.log('  社区帖子已生成');
 
@@ -131,19 +136,29 @@ const insertComment = db.prepare(
   'INSERT INTO post_comments (post_id, user_id, content) VALUES (?, ?, ?)'
 );
 const comments = [
-  { postId: 1, userId: 2, content: '太厉害了，一年就能弹这些曲子！' },
-  { postId: 1, userId: 3, content: '同感，坚持最重要' },
-  { postId: 2, userId: 5, content: '刚好在找入门曲目，收藏了' },
-  { postId: 3, userId: 1, content: '音准确实是小提琴最难的部分' },
-  { postId: 5, userId: 4, content: '演出紧张太正常了，多上台就好了' },
-  { postId: 6, userId: 3, content: '固定时间练习这个建议很好' },
-  { postId: 6, userId: 4, content: '目标拆小，这个方法我也试试' },
+  { postIndex: 0, userIndex: 1, content: '太厉害了，一年就能弹这些曲子！' },
+  { postIndex: 0, userIndex: 2, content: '同感，坚持最重要' },
+  { postIndex: 1, userIndex: 4, content: '刚好在找入门曲目，收藏了' },
+  { postIndex: 2, userIndex: 0, content: '音准确实是小提琴最难的部分' },
+  { postIndex: 4, userIndex: 3, content: '演出紧张太正常了，多上台就好了' },
+  { postIndex: 5, userIndex: 2, content: '固定时间练习这个建议很好' },
+  { postIndex: 5, userIndex: 3, content: '目标拆小，这个方法我也试试' },
 ];
 
 for (const c of comments) {
-  insertComment.run(c.postId, c.userId, c.content);
+  insertComment.run(postIds[c.postIndex], userIds[c.userIndex], c.content);
 }
 console.log('  评论数据已生成');
+
+// Check and award achievements for all users
+console.log('  正在计算成就徽章...');
+for (const uid of userIds) {
+  const unlocked = checkAndAwardAchievements(uid);
+  if (unlocked.length > 0) {
+    console.log(`  用户 ID ${uid} 解锁成就: ${unlocked.join(', ')}`);
+  }
+}
+console.log('  成就徽章已生成');
 
 console.log('\n测试数据初始化完成！');
 console.log('测试账号：');

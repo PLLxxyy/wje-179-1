@@ -84,13 +84,18 @@ export default function PracticePage({ user, showToast }: PracticePageProps) {
     setSubmitting(true);
     try {
       const endedAt = new Date();
-      await practiceAPI.end({
+      const result = await practiceAPI.end({
         startedAt: startedAt.toISOString(),
         endedAt: endedAt.toISOString(),
         song,
         notes,
       });
       showToast('success', `打卡成功！本次练习 ${Math.floor(elapsed / 60)} 分钟`);
+      if (result.newlyUnlocked && result.newlyUnlocked.length > 0) {
+        for (const name of result.newlyUnlocked) {
+          showToast('success', `🏅 解锁成就：${name}`);
+        }
+      }
       resetTimer();
       loadToday();
     } catch (err: any) {

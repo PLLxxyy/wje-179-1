@@ -98,3 +98,8 @@ export const adminAPI = {
   stats: () => request('/admin/stats'),
   users: () => request('/admin/users'),
 };
+
+export const achievementAPI = {
+  getAll: () => request('/achievements'),
+  check: () => request('/achievements/check', { method: 'POST' }),
+};

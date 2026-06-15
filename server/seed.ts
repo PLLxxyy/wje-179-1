@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import db, { initDB } from './db';
-import { checkAndAwardAchievements, calcStreaks } from './routes/achievement';
+import { checkAndAwardAchievements, calcStreaks, toLocalDateString } from './routes/achievement';
 
 initDB();
 
@@ -69,7 +69,7 @@ const now = new Date();
 for (let dayOffset = 30; dayOffset >= 0; dayOffset--) {
   const date = new Date(now);
   date.setDate(now.getDate() - dayOffset);
-  const dateStr = date.toISOString().split('T')[0];
+  const dateStr = toLocalDateString(date);
 
   for (let i = 1; i < userIds.length; i++) { // skip admin
     const user = users[i];
@@ -106,6 +106,39 @@ for (let dayOffset = 30; dayOffset >= 0; dayOffset--) {
     insertCheckin.run(userIds[i], dateStr, dailyTotal, goalMet);
   }
 }
+
+// ========== 断档测试数据：为 xiaoming (index 1) 创建 6/15、6/12、6/10 断档场景 ==========
+console.log('  正在插入断档测试数据（xiaoming: 6/15 ✅, 6/12 ✅, 6/10 ✅, 中间日期断档）...');
+const xiaomingId = userIds[1]; // xiaoming
+const testDates = [
+  { date: '2026-06-15', duration: 45, goal_met: 1 },  // 昨天，达标
+  { date: '2026-06-12', duration: 40, goal_met: 1 },  // 3天前，达标
+  { date: '2026-06-10', duration: 35, goal_met: 1 },  // 5天前，达标
+];
+// 先清除5月1日到今天xiaoming的所有打卡和练习记录（确保只有我们插入的三天数据）
+const todayStr = toLocalDateString(new Date());
+db.prepare(`
+  DELETE FROM checkin_records WHERE user_id = ? AND date BETWEEN '2026-05-01' AND ?
+`).run(xiaomingId, todayStr);
+db.prepare(`
+  DELETE FROM practice_logs WHERE user_id = ? AND date(started_at) BETWEEN '2026-05-01' AND ?
+`).run(xiaomingId, todayStr);
+// 插入测试打卡记录
+for (const td of testDates) {
+  db.prepare(`
+    INSERT INTO checkin_records (user_id, date, total_duration, goal_met) VALUES (?, ?, ?, ?)
+  `).run(xiaomingId, td.date, td.duration, td.goal_met);
+  // 同时插入一条练习记录
+  const startDt = new Date(td.date + 'T10:00:00');
+  const endDt = new Date(td.date + 'T10:00:00');
+  endDt.setMinutes(endDt.getMinutes() + td.duration);
+  db.prepare(`
+    INSERT INTO practice_logs (user_id, instrument, duration, song, notes, started_at, ended_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(xiaomingId, '吉他', td.duration, '测试曲目', '断档测试数据',
+        startDt.toISOString(), endDt.toISOString());
+}
+// ========== 断档测试数据结束 ==========
 
 console.log('  练习记录和打卡数据已生成');
 

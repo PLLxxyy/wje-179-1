@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import db from '../db';
 import { AuthRequest, authMiddleware } from '../middleware/auth';
-import { checkAndAwardAchievements, calcStreaks } from './achievement';
+import { checkAndAwardAchievements, calcStreaks, toLocalDateString } from './achievement';
 
 const router = Router();
 
@@ -39,7 +39,7 @@ router.post('/end', authMiddleware, (req: AuthRequest, res: Response) => {
     ).run(req.userId, user.instrument, duration, song || '', notes || '', startedAt, endedAt);
 
     // Update or create checkin record for today
-    const today = new Date().toISOString().split('T')[0];
+    const today = toLocalDateString(new Date());
     const existingCheckin = db.prepare('SELECT * FROM checkin_records WHERE user_id = ? AND date = ?').get(req.userId, today) as any;
 
     if (existingCheckin) {
@@ -69,7 +69,7 @@ router.post('/end', authMiddleware, (req: AuthRequest, res: Response) => {
 // Get today's checkin status
 router.get('/today', authMiddleware, (req: AuthRequest, res: Response) => {
   try {
-    const today = new Date().toISOString().split('T')[0];
+    const today = toLocalDateString(new Date());
     const checkin = db.prepare('SELECT * FROM checkin_records WHERE user_id = ? AND date = ?').get(req.userId, today);
     const user = db.prepare('SELECT daily_goal FROM users WHERE id = ?').get(req.userId) as any;
     const logs = db.prepare('SELECT * FROM practice_logs WHERE user_id = ? AND date(started_at) = ? ORDER BY started_at DESC').all(req.userId, today);
@@ -101,7 +101,7 @@ router.get('/week', authMiddleware, (req: AuthRequest, res: Response) => {
       SELECT * FROM checkin_records
       WHERE user_id = ? AND date >= ? AND date <= ?
       ORDER BY date
-    `).all(req.userId, monday.toISOString().split('T')[0], sunday.toISOString().split('T')[0]);
+    `).all(req.userId, toLocalDateString(monday), toLocalDateString(sunday));
 
     const user = db.prepare('SELECT daily_goal FROM users WHERE id = ?').get(req.userId) as any;
 
@@ -110,14 +110,14 @@ router.get('/week', authMiddleware, (req: AuthRequest, res: Response) => {
     for (let i = 0; i < 7; i++) {
       const d = new Date(monday);
       d.setDate(monday.getDate() + i);
-      const dateStr = d.toISOString().split('T')[0];
+      const dateStr = toLocalDateString(d);
       const record = (records as any[]).find(r => r.date === dateStr);
       weekData.push({
         date: dateStr,
         day: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'][i],
         total_duration: record?.total_duration || 0,
         goal_met: record?.goal_met || 0,
-        isToday: dateStr === now.toISOString().split('T')[0],
+        isToday: dateStr === toLocalDateString(now),
         isFuture: d > now
       });
     }
@@ -166,20 +166,20 @@ router.get('/stats', authMiddleware, (req: AuthRequest, res: Response) => {
     if (period === 'week') {
       const d = new Date(now);
       d.setDate(d.getDate() - 7);
-      startDate = d.toISOString().split('T')[0];
+      startDate = toLocalDateString(d);
     } else if (period === 'month') {
       const d = new Date(now);
       d.setMonth(d.getMonth() - 1);
-      startDate = d.toISOString().split('T')[0];
+      startDate = toLocalDateString(d);
     } else {
       const d = new Date(now);
       d.setFullYear(d.getFullYear() - 1);
-      startDate = d.toISOString().split('T')[0];
+      startDate = toLocalDateString(d);
     }
 
     // Daily totals for trend chart
     const dailyTotals = db.prepare(`
-      SELECT date, SUM(duration) as total
+      SELECT date(started_at) as date, SUM(duration) as total
       FROM practice_logs
       WHERE user_id = ? AND date(started_at) >= ?
       GROUP BY date(started_at)

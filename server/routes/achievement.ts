@@ -30,14 +30,30 @@ function ensureAchievements() {
   }
 }
 
+// 本地日期格式化（避免时区偏移问题）
+export function toLocalDateString(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+// 使用本地日期计算天数差（避免时区回退）
 function dateDiffDays(dateStr1: string, dateStr2: string): number {
-  const d1 = new Date(dateStr1 + 'T00:00:00');
-  const d2 = new Date(dateStr2 + 'T00:00:00');
-  return Math.round((d2.getTime() - d1.getTime()) / 86400000);
+  const [y1, m1, d1] = dateStr1.split('-').map(Number);
+  const [y2, m2, d2] = dateStr2.split('-').map(Number);
+  const dt1 = new Date(y1, m1 - 1, d1, 12, 0, 0);
+  const dt2 = new Date(y2, m2 - 1, d2, 12, 0, 0);
+  return Math.round((dt2.getTime() - dt1.getTime()) / 86400000);
+}
+
+// 创建本地日期（年, 月1-12, 日）
+function createLocalDate(year: number, month: number, day: number): Date {
+  return new Date(year, month - 1, day, 12, 0, 0);
 }
 
 export function calcStreaks(userId: number): { currentStreak: number; bestStreak: number } {
-  const today = new Date().toISOString().split('T')[0];
+  const today = toLocalDateString(new Date());
   const allCheckins = db.prepare(`
     SELECT date, goal_met FROM checkin_records
     WHERE user_id = ? AND date <= ? ORDER BY date DESC
@@ -52,9 +68,10 @@ export function calcStreaks(userId: number): { currentStreak: number; bestStreak
       // 今天的记录
       if (rec.goal_met) {
         currentStreak++;
-        const prev = new Date(cursorDate + 'T00:00:00');
+        const [y, m, d] = cursorDate.split('-').map(Number);
+        const prev = createLocalDate(y, m, d);
         prev.setDate(prev.getDate() - 1);
-        cursorDate = prev.toISOString().split('T')[0];
+        cursorDate = toLocalDateString(prev);
       } else {
         break;
       }
@@ -62,9 +79,10 @@ export function calcStreaks(userId: number): { currentStreak: number; bestStreak
       // 正好是前一天
       if (rec.goal_met) {
         currentStreak++;
-        const prev = new Date(rec.date + 'T00:00:00');
+        const [y, m, d] = rec.date.split('-').map(Number);
+        const prev = createLocalDate(y, m, d);
         prev.setDate(prev.getDate() - 1);
-        cursorDate = prev.toISOString().split('T')[0];
+        cursorDate = toLocalDateString(prev);
       } else {
         break;
       }
@@ -120,7 +138,7 @@ export function checkAndAwardAchievements(userId: number): string[] {
     FROM practice_logs WHERE user_id = ?
   `).get(userId) as any;
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = toLocalDateString(new Date());
   const allCheckins = db.prepare(`
     SELECT date, goal_met, total_duration FROM checkin_records
     WHERE user_id = ? AND date <= ? ORDER BY date DESC

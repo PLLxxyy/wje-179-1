@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import db from '../db';
 import { AuthRequest, authMiddleware, adminMiddleware } from '../middleware/auth';
+import { toLocalDateString } from './achievement';
 
 const router = Router();
 
@@ -10,7 +11,7 @@ router.get('/stats', authMiddleware, adminMiddleware, (req: AuthRequest, res: Re
     const now = new Date();
     const thirtyDaysAgo = new Date(now);
     thirtyDaysAgo.setDate(now.getDate() - 30);
-    const startDate = thirtyDaysAgo.toISOString().split('T')[0];
+    const startDate = toLocalDateString(thirtyDaysAgo);
 
     // Active users (users who logged practice in last 30 days)
     const activeUsers = db.prepare(`

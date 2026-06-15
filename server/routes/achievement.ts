@@ -30,6 +30,84 @@ function ensureAchievements() {
   }
 }
 
+function dateDiffDays(dateStr1: string, dateStr2: string): number {
+  const d1 = new Date(dateStr1 + 'T00:00:00');
+  const d2 = new Date(dateStr2 + 'T00:00:00');
+  return Math.round((d2.getTime() - d1.getTime()) / 86400000);
+}
+
+export function calcStreaks(userId: number): { currentStreak: number; bestStreak: number } {
+  const today = new Date().toISOString().split('T')[0];
+  const allCheckins = db.prepare(`
+    SELECT date, goal_met FROM checkin_records
+    WHERE user_id = ? AND date <= ? ORDER BY date DESC
+  `).all(userId, today) as any[];
+
+  // 计算当前连续天数：从今天开始往前，日期必须相邻且达标
+  let currentStreak = 0;
+  let cursorDate = today;
+  for (const rec of allCheckins) {
+    const diff = dateDiffDays(rec.date, cursorDate);
+    if (diff === 0) {
+      // 今天的记录
+      if (rec.goal_met) {
+        currentStreak++;
+        const prev = new Date(cursorDate + 'T00:00:00');
+        prev.setDate(prev.getDate() - 1);
+        cursorDate = prev.toISOString().split('T')[0];
+      } else {
+        break;
+      }
+    } else if (diff === 1) {
+      // 正好是前一天
+      if (rec.goal_met) {
+        currentStreak++;
+        const prev = new Date(rec.date + 'T00:00:00');
+        prev.setDate(prev.getDate() - 1);
+        cursorDate = prev.toISOString().split('T')[0];
+      } else {
+        break;
+      }
+    } else {
+      // 有断档（中间某天没有打卡记录），直接终止
+      break;
+    }
+  }
+
+  // 计算最佳连续天数（正序，检查日期相邻）
+  const orderedCheckins = db.prepare(`
+    SELECT date, goal_met FROM checkin_records WHERE user_id = ? ORDER BY date
+  `).all(userId) as any[];
+
+  let bestStreak = 0;
+  let tmpStreak = 0;
+  let lastDate: string | null = null;
+
+  for (const rec of orderedCheckins) {
+    if (rec.goal_met) {
+      if (lastDate === null) {
+        tmpStreak = 1;
+      } else {
+        const diff = dateDiffDays(lastDate, rec.date);
+        if (diff === 1) {
+          tmpStreak++;
+        } else {
+          // 日期不相邻，重置
+          tmpStreak = 1;
+        }
+      }
+      lastDate = rec.date;
+      bestStreak = Math.max(bestStreak, tmpStreak);
+    } else {
+      // 未达标，中断
+      tmpStreak = 0;
+      lastDate = rec.date;
+    }
+  }
+
+  return { currentStreak, bestStreak };
+}
+
 export function checkAndAwardAchievements(userId: number): string[] {
   ensureAchievements();
 
@@ -48,24 +126,7 @@ export function checkAndAwardAchievements(userId: number): string[] {
     WHERE user_id = ? AND date <= ? ORDER BY date DESC
   `).all(userId, today) as any[];
 
-  let currentStreak = 0;
-  for (const rec of allCheckins) {
-    if (rec.goal_met) {
-      currentStreak++;
-    } else {
-      break;
-    }
-  }
-
-  let bestStreak = 0;
-  const orderedCheckins = db.prepare(`
-    SELECT date, goal_met FROM checkin_records WHERE user_id = ? ORDER BY date
-  `).all(userId) as any[];
-  let tmpStreak = 0;
-  for (const rec of orderedCheckins) {
-    if (rec.goal_met) { tmpStreak++; bestStreak = Math.max(bestStreak, tmpStreak); }
-    else { tmpStreak = 0; }
-  }
+  const { bestStreak } = calcStreaks(userId);
 
   const hasAnyCheckin = allCheckins.length > 0;
   const maxDailyDuration = allCheckins.length > 0 ? Math.max(...allCheckins.map((c: any) => c.total_duration)) : 0;

@@ -1,7 +1,7 @@
 import { Router, Response } from 'express';
 import db from '../db';
 import { AuthRequest, authMiddleware } from '../middleware/auth';
-import { checkAndAwardAchievements } from './achievement';
+import { checkAndAwardAchievements, calcStreaks } from './achievement';
 
 const router = Router();
 
@@ -123,21 +123,7 @@ router.get('/week', authMiddleware, (req: AuthRequest, res: Response) => {
     }
 
     // Calculate streak
-    const today = now.toISOString().split('T')[0];
-    let streak = 0;
-    const allRecords = db.prepare(`
-      SELECT date, goal_met FROM checkin_records
-      WHERE user_id = ? AND date <= ?
-      ORDER BY date DESC
-    `).all(req.userId, today) as any[];
-
-    for (const rec of allRecords) {
-      if (rec.goal_met) {
-        streak++;
-      } else {
-        break;
-      }
-    }
+    const { currentStreak: streak } = calcStreaks(req.userId!);
 
     res.json({
       weekData,
@@ -221,22 +207,7 @@ router.get('/stats', authMiddleware, (req: AuthRequest, res: Response) => {
     `).get(req.userId) as any;
 
     // Best streak
-    const allCheckins = db.prepare(`
-      SELECT date, goal_met FROM checkin_records
-      WHERE user_id = ?
-      ORDER BY date
-    `).all(req.userId) as any[];
-
-    let bestStreak = 0;
-    let currentStreak = 0;
-    for (const rec of allCheckins) {
-      if (rec.goal_met) {
-        currentStreak++;
-        bestStreak = Math.max(bestStreak, currentStreak);
-      } else {
-        currentStreak = 0;
-      }
-    }
+    const { bestStreak } = calcStreaks(req.userId!);
 
     res.json({
       dailyTotals,

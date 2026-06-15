@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import db, { initDB } from './db';
-import { checkAndAwardAchievements } from './routes/achievement';
+import { checkAndAwardAchievements, calcStreaks } from './routes/achievement';
 
 initDB();
 
@@ -152,10 +152,14 @@ console.log('  评论数据已生成');
 
 // Check and award achievements for all users
 console.log('  正在计算成就徽章...');
-for (const uid of userIds) {
+for (let i = 0; i < userIds.length; i++) {
+  const uid = userIds[i];
+  const uname = users[i].username;
+  const { currentStreak, bestStreak } = calcStreaks(uid);
   const unlocked = checkAndAwardAchievements(uid);
+  console.log(`  用户 ${uname} (ID ${uid}): 当前连续=${currentStreak}天, 最佳连续=${bestStreak}天`);
   if (unlocked.length > 0) {
-    console.log(`  用户 ID ${uid} 解锁成就: ${unlocked.join(', ')}`);
+    console.log(`    解锁成就: ${unlocked.join(', ')}`);
   }
 }
 console.log('  成就徽章已生成');
